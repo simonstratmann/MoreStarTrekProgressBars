@@ -82,6 +82,8 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
         val w = r.width
         val h = r.height
 
+        val bgColor = c.parent?.background ?: UIUtil.getPanelBackground()
+
         val baseRainbowPaint = LinearGradientPaint(
             0f,
             JBUIScale.scale(2f),
@@ -97,19 +99,18 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
                 ONE_OVER_SEVEN * 7
             ),
             arrayOf(
-                DARCULA_COLOR,
+                bgColor,
                 Color.BLUE,
-                DARCULA_COLOR,
-                DARCULA_COLOR,
-                DARCULA_COLOR,
+                bgColor,
+                bgColor,
+                bgColor,
                 Color.BLUE,
-                DARCULA_COLOR
+                bgColor
             )
         )
 
         if (c.isOpaque) {
-            val background = c.parent?.background ?: UIUtil.getPanelBackground()
-            g.paint = background
+            g.paint = bgColor
             g.fillRect(r.x, r.y, r.width, r.height)
         }
 
@@ -245,13 +246,13 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
                     ONE_OVER_SEVEN * 7
                 ),
                 arrayOf(
-                    DARCULA_COLOR,
+                    background,
                     Color.BLUE,
-                    DARCULA_COLOR,
-                    DARCULA_COLOR,
-                    DARCULA_COLOR,
+                    background,
+                    background,
+                    background,
                     Color.BLUE,
-                    DARCULA_COLOR
+                    background
                 )
             )
 
