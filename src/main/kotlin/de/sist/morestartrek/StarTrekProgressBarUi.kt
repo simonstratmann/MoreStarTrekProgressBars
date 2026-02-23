@@ -23,6 +23,7 @@ import java.awt.geom.RoundRectangle2D
 import javax.swing.JComponent
 import javax.swing.JProgressBar
 import javax.swing.SwingConstants
+import javax.swing.UIManager
 
 open class StarTrekProgressBarUi : DarculaProgressBarUI() {
 
@@ -39,6 +40,18 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
 
     @Volatile
     private var velocity = 1
+
+    override fun updateIndeterminateAnimationIndex(startMillis: Long) {
+        val numFrames = cycleTime / repaintInterval
+        val timePassed = System.currentTimeMillis() - startMillis
+        animationIndex = (timePassed / repaintInterval.toLong() % numFrames.toLong()).toInt()
+    }
+
+    override fun installDefaults() {
+        super.installDefaults()
+        UIManager.put("ProgressBar.repaintInterval", repaintInterval)
+        UIManager.put("ProgressBar.cycleTime", cycleTime)
+    }
 
     override fun getPreferredSize(c: JComponent?): Dimension {
         val size = super.getPreferredSize(c)
@@ -285,6 +298,12 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
     private fun getPeriodLength(): Int {
         return JBUIScale.scale(16)
     }
+
+    private val repaintInterval: Int
+        get() = JBUIScale.scale(16)
+
+    private val cycleTime: Int
+        get() = JBUIScale.scale(800)
 
     private fun isEven(value: Int): Boolean {
         return value % 2 == 0
