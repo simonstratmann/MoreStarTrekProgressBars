@@ -8,8 +8,12 @@
 
     <resource-bundle>messages.MyBundle</resource-bundle>
 
-    <extensions defaultExtensionNs="com.intellij">
-        <toolWindow factoryClass="com.github.simonstratmann.morestartrekprogressbars.toolWindow.MyToolWindowFactory" id="MyToolWindow"/>
-        <postStartupActivity implementation="com.github.simonstratmann.morestartrekprogressbars.startup.MyProjectActivity" />
-    </extensions>
+    <applicationListeners>
+        <listener class="de.sist.morestartrek.StarTrekProgressBarListener"
+                  topic="com.intellij.ide.ui.LafManagerListener"/>
+        <listener class="de.sist.morestartrek.StarTrekProgressBarListener"
+                  topic="com.intellij.ide.plugins.DynamicPluginListener"/>
+        <listener class="de.sist.morestartrek.StarTrekProgressBarListener"
+                  topic="com.intellij.openapi.application.ApplicationActivationListener"/>
+    </applicationListeners>
 </idea-plugin>
