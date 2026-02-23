@@ -14,6 +14,7 @@ import java.awt.Color
 import java.awt.Dimension
 import java.awt.Graphics
 import java.awt.Graphics2D
+import java.awt.AlphaComposite
 import java.awt.LinearGradientPaint
 import java.awt.Paint
 import java.awt.geom.AffineTransform
@@ -34,6 +35,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
         private val DARCULA_COLOR = Color(62, 65, 70)
         private val STAR_COLOR = Color(200, 200, 255, 180)
         private const val STAR_COUNT = 40
+        private const val TRAIL_FADE_LENGTH = 80 // pixels over which the trail fades out
     }
 
     @Volatile
@@ -127,22 +129,60 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             val scaledIcon = if (velocity > 0) StarTrekIcons.ENTERPRISE_ICON else StarTrekIcons.ENTERPRISE_REVERSED_ICON
             val iconX = offset2 - JBUIScale.scale(10)
             val iconWidth = scaledIcon.iconWidth
+
+            // Draw stars everywhere first
+            drawStars(g, w, h, -1, 0, true, showAll = true)
+
+            // Draw fading warp trail behind the ship
             val clip = g.clip
             if (velocity > 0) {
-                val trailWidth = (iconX).coerceAtMost(w)
-                if (trailWidth > 0) {
-                    g.clipRect(0, 0, trailWidth, h)
-                    g.fill(containingRoundRect)
+                // Ship moves right: trail is to the left of iconX
+                // Full opacity near the ship (right), fading to transparent far from ship (left)
+                val trailEnd = iconX.coerceAtMost(w)  // near ship
+                val fadeStart = (trailEnd - TRAIL_FADE_LENGTH).coerceAtLeast(0)  // far from ship
+                if (trailEnd > 0) {
+                    // Fading portion (from fadeStart to trailEnd)
+                    if (trailEnd > fadeStart) {
+                        val fadeSteps = 10
+                        val stepWidth = (trailEnd - fadeStart).toFloat() / fadeSteps
+                        for (i in 0 until fadeSteps) {
+                            val sx = fadeStart + (i * stepWidth).toInt()
+                            val sw = (stepWidth + 1).toInt()
+                            // i=0 is far from ship (transparent), i=fadeSteps-1 is near ship (opaque)
+                            val alpha = (i + 1).toFloat() / fadeSteps
+                            val oldComposite = g.composite
+                            g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
+                            g.clipRect(sx, 0, sw, h)
+                            g.paint = baseRainbowPaint
+                            g.fill(containingRoundRect)
+                            g.clip = clip
+                            g.composite = oldComposite
+                        }
+                    }
                 }
             } else {
-                val trailStart = (iconX + iconWidth).coerceAtLeast(0)
-                val trailWidth = (w - trailStart).coerceAtLeast(0)
-                if (trailWidth > 0) {
-                    g.clipRect(trailStart, 0, trailWidth, h)
-                    g.fill(containingRoundRect)
+                // Ship moves left: trail is to the right of (iconX + iconWidth)
+                // Full opacity near the ship (left), fading to transparent far from ship (right)
+                val trailStart = (iconX + iconWidth).coerceAtLeast(0)  // near ship
+                val fadeEnd = (trailStart + TRAIL_FADE_LENGTH).coerceAtMost(w)  // far from ship
+                if (fadeEnd > trailStart) {
+                    val fadeSteps = 10
+                    val stepWidth = (fadeEnd - trailStart).toFloat() / fadeSteps
+                    for (i in 0 until fadeSteps) {
+                        val sx = trailStart + (i * stepWidth).toInt()
+                        val sw = (stepWidth + 1).toInt()
+                        // i=0 is near ship (opaque), i=fadeSteps-1 is far from ship (transparent)
+                        val alpha = 1f - (i.toFloat() / fadeSteps)
+                        val oldComposite = g.composite
+                        g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
+                        g.clipRect(sx, 0, sw, h)
+                        g.paint = baseRainbowPaint
+                        g.fill(containingRoundRect)
+                        g.clip = clip
+                        g.composite = oldComposite
+                    }
                 }
             }
-            g.clip = clip
             g.paint = old
 
             offset = (offset + 1) % getPeriodLength()
@@ -176,9 +216,6 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             }
 
             scaledIcon.paintIcon(progressBar, g, offset2 - JBUIScale.scale(10), -JBUIScale.scale(6))
-
-            // Draw stars ahead of the ship
-            drawStars(g, w, h, offset2, iconWidth, velocity > 0)
 
             g.draw(RoundRectangle2D.Float(1f, 1f, w - 2f - 1f, h - 2f - 1f, r1, r1))
             g.translate(-r.x, -r.y)
@@ -231,7 +268,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             g.fill(RoundRectangle2D.Float(0f, 0f, w - off, h - off, r2, r2))
             g.color = background
             g.fill(RoundRectangle2D.Float(off, off, w - 2f * off - off, h - 2f * off - off, r1, r1))
-            g.paint = LinearGradientPaint(
+            val trailPaint = LinearGradientPaint(
                 0f,
                 JBUIScale.scale(2f),
                 0f,
@@ -256,22 +293,37 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
                 )
             )
 
+            // Draw stars everywhere first
+            drawStars(g, w, h, -1, 0, true, showAll = true)
+
+            // Draw fading warp trail behind ship (ship always moves right in determinate)
+            // Full opacity near ship (right), fading to transparent far from ship (left)
+            val trailEnd = amountFull.coerceAtMost(w)  // near ship
+            val fadeStart = (trailEnd - TRAIL_FADE_LENGTH).coerceAtLeast(0)  // far from ship
+            val clip = g.clip
+            if (trailEnd > 0 && trailEnd > fadeStart) {
+                val fadeSteps = 10
+                val stepWidth = (trailEnd - fadeStart).toFloat() / fadeSteps
+                for (i in 0 until fadeSteps) {
+                    val sx = fadeStart + (i * stepWidth).toInt()
+                    val sw = (stepWidth + 1).toInt()
+                    // i=0 is far from ship (transparent), i=fadeSteps-1 is near ship (opaque)
+                    val alpha = (i + 1).toFloat() / fadeSteps
+                    val oldComposite = g.composite
+                    g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
+                    g.clipRect(sx, 0, sw, h)
+                    g.paint = trailPaint
+                    g.fill(RoundRectangle2D.Float(
+                        2f * off, 2f * off,
+                        amountFull - JBUIScale.scale(5f), h - JBUIScale.scale(5f),
+                        JBUIScale.scale(7f), JBUIScale.scale(7f)
+                    ))
+                    g.clip = clip
+                    g.composite = oldComposite
+                }
+            }
+
             StarTrekIcons.ENTERPRISE_ICON.paintIcon(progressBar, g, amountFull - JBUIScale.scale(10), -JBUIScale.scale(6))
-
-            g.fill(
-                RoundRectangle2D.Float(
-                    2f * off,
-                    2f * off,
-                    amountFull - JBUIScale.scale(5f),
-                    h - JBUIScale.scale(5f),
-                    JBUIScale.scale(7f),
-                    JBUIScale.scale(7f)
-                )
-            )
-
-            // Draw stars ahead of the ship (after trail so they're not covered)
-            val iconWidth = StarTrekIcons.ENTERPRISE_ICON.iconWidth
-            drawStars(g, w, h, amountFull, iconWidth, true)
 
             g.translate(0, -(c.height - h) / 2)
 
@@ -293,20 +345,19 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
         }
     }
 
-    private fun drawStars(g: Graphics2D, w: Int, h: Int, shipX: Int, iconWidth: Int, movingRight: Boolean) {
+    private fun drawStars(g: Graphics2D, w: Int, h: Int, shipX: Int, iconWidth: Int, movingRight: Boolean, showAll: Boolean = false) {
         initStars()
-        val oldColor = g.color
+        val oldPaint = g.paint
         g.color = STAR_COLOR
         for (star in stars) {
             val sx = (star[0] * w).toInt()
             val sy = (star[1] * (h - 4) + 2).toInt()
             val size = star[2]
-            val ahead = if (movingRight) sx > shipX + iconWidth / 2 else sx < shipX - iconWidth / 2
-            if (ahead) {
+            if (showAll || (if (movingRight) sx > shipX + iconWidth / 2 else sx < shipX - iconWidth / 2)) {
                 g.fill(Ellipse2D.Float(sx.toFloat(), sy.toFloat(), size, size))
             }
         }
-        g.color = oldColor
+        g.paint = oldPaint
     }
 
     private fun paintString(g: Graphics, x: Int, y: Int, w: Int, h: Int, fillStart: Int, amountFull: Int) {
