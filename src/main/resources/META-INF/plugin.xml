@@ -8,6 +8,15 @@
 
     <resource-bundle>messages.MyBundle</resource-bundle>
 
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationConfigurable parentId="appearance"
+                                 instance="de.sist.morestartrek.settings.StarTrekProgressBarConfigurable"
+                                 id="preferences.startrek.progress.bar"
+                                 dynamic="true"
+                                 displayName="Star Trek Progress Bar"/>
+        <applicationService serviceImplementation="de.sist.morestartrek.settings.StarTrekProgressBarConfig"/>
+    </extensions>
+
     <applicationListeners>
         <listener class="de.sist.morestartrek.StarTrekProgressBarListener"
                   topic="com.intellij.ide.ui.LafManagerListener"/>

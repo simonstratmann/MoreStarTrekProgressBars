@@ -1,6 +1,7 @@
 package de.sist.morestartrek
 
 import com.intellij.ide.ui.laf.darcula.ui.DarculaProgressBarUI
+import com.intellij.openapi.components.service
 import com.intellij.openapi.ui.GraphicsConfig
 import com.intellij.ui.Gray
 import com.intellij.ui.JBColor
@@ -9,6 +10,7 @@ import com.intellij.util.ui.GraphicsUtil
 import com.intellij.util.ui.JBInsets
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.UIUtilities
+import de.sist.morestartrek.settings.StarTrekProgressBarConfig
 import java.awt.Rectangle
 import java.awt.Color
 import java.awt.Dimension
@@ -35,8 +37,13 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
         private val DARCULA_COLOR = Color(62, 65, 70)
         private val STAR_COLOR = Color(200, 200, 255, 180)
         private const val STAR_COUNT = 40
-        private const val TRAIL_FADE_LENGTH = 80 // pixels over which the trail fades out
     }
+
+    private val trailFadeLength: Int
+        get() = service<StarTrekProgressBarConfig>().state.trailFadeLength
+
+    private val trailColor: Color
+        get() = Color(service<StarTrekProgressBarConfig>().state.trailColorRgb)
 
     @Volatile
     private var offset = 0
@@ -90,7 +97,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             0f,
             JBUIScale.scale(2f),
             0f,
-            h - JBUIScale.scale(6f),
+            h - JBUIScale.scale(4f),
             floatArrayOf(
                 ONE_OVER_SEVEN * 1,
                 ONE_OVER_SEVEN * 2,
@@ -102,11 +109,11 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             ),
             arrayOf(
                 bgColor,
-                Color.BLUE,
+                trailColor,
                 bgColor,
                 bgColor,
                 bgColor,
-                Color.BLUE,
+                trailColor,
                 bgColor
             )
         )
@@ -138,8 +145,8 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             if (velocity > 0) {
                 // Ship moves right: trail is to the left of iconX
                 // Full opacity near the ship (right), fading to transparent far from ship (left)
-                val trailEnd = iconX.coerceAtMost(w)  // near ship
-                val fadeStart = (trailEnd - TRAIL_FADE_LENGTH).coerceAtLeast(0)  // far from ship
+                val trailEnd = (iconX + JBUIScale.scale(2)).coerceAtMost(w)  // near ship, extend to close gap
+                val fadeStart = (trailEnd - trailFadeLength).coerceAtLeast(0)  // far from ship
                 if (trailEnd > 0) {
                     // Fading portion (from fadeStart to trailEnd)
                     if (trailEnd > fadeStart) {
@@ -163,8 +170,8 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             } else {
                 // Ship moves left: trail is to the right of (iconX + iconWidth)
                 // Full opacity near the ship (left), fading to transparent far from ship (right)
-                val trailStart = (iconX + iconWidth).coerceAtLeast(0)  // near ship
-                val fadeEnd = (trailStart + TRAIL_FADE_LENGTH).coerceAtMost(w)  // far from ship
+                val trailStart = (iconX + iconWidth - JBUIScale.scale(2)).coerceAtLeast(0)  // near ship, extend to close gap
+                val fadeEnd = (trailStart + trailFadeLength).coerceAtMost(w)  // far from ship
                 if (fadeEnd > trailStart) {
                     val fadeSteps = 10
                     val stepWidth = (fadeEnd - trailStart).toFloat() / fadeSteps
@@ -272,7 +279,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
                 0f,
                 JBUIScale.scale(2f),
                 0f,
-                h - JBUIScale.scale(6f),
+                h - JBUIScale.scale(4f),
                 floatArrayOf(
                     ONE_OVER_SEVEN * 1,
                     ONE_OVER_SEVEN * 2,
@@ -284,11 +291,11 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
                 ),
                 arrayOf(
                     background,
-                    Color.BLUE,
+                    trailColor,
                     background,
                     background,
                     background,
-                    Color.BLUE,
+                    trailColor,
                     background
                 )
             )
@@ -299,7 +306,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             // Draw fading warp trail behind ship (ship always moves right in determinate)
             // Full opacity near ship (right), fading to transparent far from ship (left)
             val trailEnd = amountFull.coerceAtMost(w)  // near ship
-            val fadeStart = (trailEnd - TRAIL_FADE_LENGTH).coerceAtLeast(0)  // far from ship
+            val fadeStart = (trailEnd - trailFadeLength).coerceAtLeast(0)  // far from ship
             val clip = g.clip
             if (trailEnd > 0 && trailEnd > fadeStart) {
                 val fadeSteps = 10
@@ -340,8 +347,18 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
         starsInitialized = true
         val rng = Random(42)
         stars.clear()
-        for (i in 0 until STAR_COUNT) {
-            stars.add(floatArrayOf(rng.nextFloat(), rng.nextFloat(), 1f + rng.nextFloat() * 1.5f))
+        // Use jittered grid for uniform-but-natural distribution
+        val cols = 10
+        val rows = 4
+        val cellW = 1f / cols
+        val cellH = 1f / rows
+        for (row in 0 until rows) {
+            for (col in 0 until cols) {
+                val x = (col + 0.15f + rng.nextFloat() * 0.7f) * cellW
+                val y = (row + 0.15f + rng.nextFloat() * 0.7f) * cellH
+                val size = 1f + rng.nextFloat() * 1.5f
+                stars.add(floatArrayOf(x, y, size))
+            }
         }
     }
 
