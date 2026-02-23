@@ -18,7 +18,9 @@ import java.awt.LinearGradientPaint
 import java.awt.Paint
 import java.awt.geom.AffineTransform
 import java.awt.geom.Area
+import java.awt.geom.Ellipse2D
 import java.awt.geom.Rectangle2D
+import java.util.Random
 import java.awt.geom.RoundRectangle2D
 import javax.swing.JComponent
 import javax.swing.JProgressBar
@@ -30,6 +32,8 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
     companion object {
         private const val ONE_OVER_SEVEN = 1f / 7
         private val DARCULA_COLOR = Color(62, 65, 70)
+        private val STAR_COLOR = Color(200, 200, 255, 180)
+        private const val STAR_COUNT = 40
     }
 
     @Volatile
@@ -43,6 +47,8 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
 
     private var lastPaintTime = 0L
     private val pixelsPerMs = 0.10  // ship speed in pixels per millisecond
+    private val stars = mutableListOf<FloatArray>() // each: [x_fraction, y_fraction, size]
+    private var starsInitialized = false
 
     override fun installDefaults() {
         super.installDefaults()
@@ -170,6 +176,9 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
 
             scaledIcon.paintIcon(progressBar, g, offset2 - JBUIScale.scale(10), -JBUIScale.scale(6))
 
+            // Draw stars ahead of the ship
+            drawStars(g, w, h, offset2, iconWidth, velocity > 0)
+
             g.draw(RoundRectangle2D.Float(1f, 1f, w - 2f - 1f, h - 2f - 1f, r1, r1))
             g.translate(-r.x, -r.y)
 
@@ -192,31 +201,34 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
 
         val config = GraphicsUtil.setupAAPainting(g)
         try {
-            if (isProgressBarInvalid()) {
+            val b = progressBar.insets
+            val w = progressBar.width
+            var h = progressBar.preferredSize.height
+            if (!isEven(c.height - h)) h++
+
+            val barRectWidth = w - (b.right + b.left)
+            val barRectHeight = h - (b.top + b.bottom)
+            if (barRectWidth <= 0 || barRectHeight <= 0) {
                 return
             }
 
-            val r = Rectangle(progressBar.size)
-            if (c.isOpaque && c.parent != null) {
-                g.color = c.parent.background
-                g.fill(r)
+            val amountFull = getAmountFull(b, barRectWidth, barRectHeight)
+            val parent = c.parent
+            val background = parent?.background ?: UIUtil.getPanelBackground()
+
+            g.color = background
+            if (c.isOpaque) {
+                g.fillRect(0, 0, w, h)
             }
-
-            val insets = progressBar.insets
-            JBInsets.removeFrom(r, insets)
-            val amountFull = getAmountFull(insets, r.width, r.height)
-
-            val w = r.width
-            val h = r.height
 
             val r1 = JBUIScale.scale(8f)
             val r2 = JBUIScale.scale(9f)
             val off = JBUIScale.scale(1f)
 
-            g.translate(r.x, r.y)
+            g.translate(0, (c.height - h) / 2)
             g.color = progressBar.foreground
             g.fill(RoundRectangle2D.Float(0f, 0f, w - off, h - off, r2, r2))
-            g.color = c.parent?.background ?: UIUtil.getPanelBackground()
+            g.color = background
             g.fill(RoundRectangle2D.Float(off, off, w - 2f * off - off, h - 2f * off - off, r1, r1))
             g.paint = LinearGradientPaint(
                 0f,
@@ -244,6 +256,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             )
 
             StarTrekIcons.ENTERPRISE_ICON.paintIcon(progressBar, g, amountFull - JBUIScale.scale(10), -JBUIScale.scale(6))
+
             g.fill(
                 RoundRectangle2D.Float(
                     2f * off,
@@ -254,14 +267,45 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
                     JBUIScale.scale(7f)
                 )
             )
-            g.translate(-r.x, -r.y)
+
+            // Draw stars ahead of the ship (after trail so they're not covered)
+            val iconWidth = StarTrekIcons.ENTERPRISE_ICON.iconWidth
+            drawStars(g, w, h, amountFull, iconWidth, true)
+
+            g.translate(0, -(c.height - h) / 2)
 
             if (progressBar.isStringPainted) {
-                paintString(g, insets.left, insets.top, r.width, r.height, amountFull, insets)
+                paintString(g, b.left, b.top, barRectWidth, barRectHeight, amountFull, b)
             }
         } finally {
             config.restore()
         }
+    }
+
+    private fun initStars() {
+        if (starsInitialized) return
+        starsInitialized = true
+        val rng = Random(42)
+        stars.clear()
+        for (i in 0 until STAR_COUNT) {
+            stars.add(floatArrayOf(rng.nextFloat(), rng.nextFloat(), 1f + rng.nextFloat() * 1.5f))
+        }
+    }
+
+    private fun drawStars(g: Graphics2D, w: Int, h: Int, shipX: Int, iconWidth: Int, movingRight: Boolean) {
+        initStars()
+        val oldColor = g.color
+        g.color = STAR_COLOR
+        for (star in stars) {
+            val sx = (star[0] * w).toInt()
+            val sy = (star[1] * (h - 4) + 2).toInt()
+            val size = star[2]
+            val ahead = if (movingRight) sx > shipX + iconWidth / 2 else sx < shipX - iconWidth / 2
+            if (ahead) {
+                g.fill(Ellipse2D.Float(sx.toFloat(), sy.toFloat(), size, size))
+            }
+        }
+        g.color = oldColor
     }
 
     private fun paintString(g: Graphics, x: Int, y: Int, w: Int, h: Int, fillStart: Int, amountFull: Int) {
