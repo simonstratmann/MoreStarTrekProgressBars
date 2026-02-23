@@ -41,16 +41,13 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
     @Volatile
     private var velocity = 1
 
-    override fun updateIndeterminateAnimationIndex(startMillis: Long) {
-        val numFrames = cycleTime / repaintInterval
-        val timePassed = System.currentTimeMillis() - startMillis
-        animationIndex = (timePassed / repaintInterval.toLong() % numFrames.toLong()).toInt()
-    }
+    private var lastPaintTime = 0L
+    private val pixelsPerMs = 0.10  // ship speed in pixels per millisecond
 
     override fun installDefaults() {
         super.installDefaults()
-        UIManager.put("ProgressBar.repaintInterval", repaintInterval)
-        UIManager.put("ProgressBar.cycleTime", cycleTime)
+        UIManager.put("ProgressBar.repaintInterval", 15)
+        UIManager.put("ProgressBar.cycleTime", 800)
     }
 
     override fun getPreferredSize(c: JComponent?): Dimension {
@@ -142,7 +139,12 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             g.paint = old
 
             offset = (offset + 1) % getPeriodLength()
-            offset2 += velocity
+            val now = System.currentTimeMillis()
+            if (lastPaintTime > 0) {
+                val delta = (now - lastPaintTime).coerceAtMost(50)
+                offset2 += (velocity * pixelsPerMs * delta).toInt()
+            }
+            lastPaintTime = now
             if (offset2 <= 2) {
                 offset2 = 2
                 velocity = 1
@@ -298,12 +300,6 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
     private fun getPeriodLength(): Int {
         return JBUIScale.scale(16)
     }
-
-    private val repaintInterval: Int
-        get() = JBUIScale.scale(16)
-
-    private val cycleTime: Int
-        get() = JBUIScale.scale(800)
 
     private fun isEven(value: Int): Boolean {
         return value % 2 == 0
