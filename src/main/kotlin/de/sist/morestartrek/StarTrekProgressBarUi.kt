@@ -33,17 +33,25 @@ import javax.swing.UIManager
 open class StarTrekProgressBarUi : DarculaProgressBarUI() {
 
     companion object {
-        private const val ONE_OVER_SEVEN = 1f / 7
         private val DARCULA_COLOR = Color(62, 65, 70)
         private val STAR_COLOR = Color(200, 200, 255, 180)
         private const val STAR_COUNT = 40
+        private const val TRAIL_BAND_HALF_WIDTH = 0.06f
     }
 
+    // Overrides for preview mode — when non-null, these are used instead of the persistent config.
+    var shipTypeOverride: ShipType? = null
+    var trailColorOverride: Color? = null
+    var trailFadeLengthOverride: Int? = null
+
     private val trailFadeLength: Int
-        get() = service<StarTrekProgressBarConfig>().state.trailFadeLength
+        get() = trailFadeLengthOverride ?: service<StarTrekProgressBarConfig>().state.trailFadeLength
 
     private val trailColor: Color
-        get() = Color(service<StarTrekProgressBarConfig>().state.trailColorRgb)
+        get() = trailColorOverride ?: Color(service<StarTrekProgressBarConfig>().state.trailColorRgb)
+
+    private val shipType: ShipType
+        get() = shipTypeOverride ?: service<StarTrekProgressBarConfig>().shipType
 
     @Volatile
     private var offset = 0
@@ -93,30 +101,8 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
 
         val bgColor = c.parent?.background ?: UIUtil.getPanelBackground()
 
-        val baseRainbowPaint = LinearGradientPaint(
-            0f,
-            JBUIScale.scale(2f),
-            0f,
-            h - JBUIScale.scale(4f),
-            floatArrayOf(
-                ONE_OVER_SEVEN * 1,
-                ONE_OVER_SEVEN * 2,
-                ONE_OVER_SEVEN * 3,
-                ONE_OVER_SEVEN * 4,
-                ONE_OVER_SEVEN * 5,
-                ONE_OVER_SEVEN * 6,
-                ONE_OVER_SEVEN * 7
-            ),
-            arrayOf(
-                bgColor,
-                trailColor,
-                bgColor,
-                bgColor,
-                bgColor,
-                trailColor,
-                bgColor
-            )
-        )
+        val ship = shipType
+        val baseRainbowPaint = createTrailPaint(bgColor, h, ship)
 
         if (c.isOpaque) {
             g.paint = bgColor
@@ -133,7 +119,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             val r1 = JBUIScale.scale(8f)
             val r2 = JBUIScale.scale(9f)
             val containingRoundRect = Area(RoundRectangle2D.Float(1f, 1f, w - 2f, h - 2f, r1, r1))
-            val scaledIcon = if (velocity > 0) StarTrekIcons.ENTERPRISE_ICON else StarTrekIcons.ENTERPRISE_REVERSED_ICON
+            val scaledIcon = if (velocity > 0) ship.rightIcon else ship.leftIcon
             val iconX = offset2 - JBUIScale.scale(10)
             val iconWidth = scaledIcon.iconWidth
 
@@ -145,7 +131,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             if (velocity > 0) {
                 // Ship moves right: trail is to the left of iconX
                 // Full opacity near the ship (right), fading to transparent far from ship (left)
-                val trailEnd = (iconX + JBUIScale.scale(2)).coerceAtMost(w)  // near ship, extend to close gap
+                val trailEnd = (iconX + JBUIScale.scale(2) + ship.trailXInset).coerceAtMost(w)  // near ship, extend to close gap
                 val fadeStart = (trailEnd - trailFadeLength).coerceAtLeast(0)  // far from ship
                 if (trailEnd > 0) {
                     // Fading portion (from fadeStart to trailEnd)
@@ -170,7 +156,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             } else {
                 // Ship moves left: trail is to the right of (iconX + iconWidth)
                 // Full opacity near the ship (left), fading to transparent far from ship (right)
-                val trailStart = (iconX + iconWidth - JBUIScale.scale(2)).coerceAtLeast(0)  // near ship, extend to close gap
+                val trailStart = (iconX + iconWidth - JBUIScale.scale(2) - ship.trailXInset).coerceAtLeast(0)  // near ship, extend to close gap
                 val fadeEnd = (trailStart + trailFadeLength).coerceAtMost(w)  // far from ship
                 if (fadeEnd > trailStart) {
                     val fadeSteps = 10
@@ -222,7 +208,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
                 g.fill(area)
             }
 
-            scaledIcon.paintIcon(progressBar, g, offset2 - JBUIScale.scale(10), -JBUIScale.scale(6))
+            scaledIcon.paintIcon(progressBar, g, offset2 - JBUIScale.scale(10), -JBUIScale.scale(ship.iconYOffset))
 
             g.draw(RoundRectangle2D.Float(1f, 1f, w - 2f - 1f, h - 2f - 1f, r1, r1))
             g.translate(-r.x, -r.y)
@@ -275,30 +261,8 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             g.fill(RoundRectangle2D.Float(0f, 0f, w - off, h - off, r2, r2))
             g.color = background
             g.fill(RoundRectangle2D.Float(off, off, w - 2f * off - off, h - 2f * off - off, r1, r1))
-            val trailPaint = LinearGradientPaint(
-                0f,
-                JBUIScale.scale(2f),
-                0f,
-                h - JBUIScale.scale(4f),
-                floatArrayOf(
-                    ONE_OVER_SEVEN * 1,
-                    ONE_OVER_SEVEN * 2,
-                    ONE_OVER_SEVEN * 3,
-                    ONE_OVER_SEVEN * 4,
-                    ONE_OVER_SEVEN * 5,
-                    ONE_OVER_SEVEN * 6,
-                    ONE_OVER_SEVEN * 7
-                ),
-                arrayOf(
-                    background,
-                    trailColor,
-                    background,
-                    background,
-                    background,
-                    trailColor,
-                    background
-                )
-            )
+            val ship = shipType
+            val trailPaint = createTrailPaint(background, h, ship)
 
             // Draw stars everywhere first
             drawStars(g, w, h, -1, 0, true, showAll = true)
@@ -330,7 +294,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
                 }
             }
 
-            StarTrekIcons.ENTERPRISE_ICON.paintIcon(progressBar, g, amountFull - JBUIScale.scale(10), -JBUIScale.scale(6))
+            ship.rightIcon.paintIcon(progressBar, g, amountFull - JBUIScale.scale(10), -JBUIScale.scale(ship.iconYOffset))
 
             g.translate(0, -(c.height - h) / 2)
 
@@ -340,6 +304,47 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
         } finally {
             config.restore()
         }
+    }
+
+    private fun createTrailPaint(bgColor: Color, h: Int, ship: ShipType): LinearGradientPaint {
+        // Convert nacelle Y positions from icon-pixel space to bar-fraction space.
+        // The icon is painted at Y = -scale(iconYOffset), so icon pixel Y maps to
+        // bar pixel Y = iconPixelY - scale(iconYOffset).
+        val iconYOff = JBUIScale.scale(ship.iconYOffset).toFloat()
+        val upperY = JBUIScale.scale(ship.upperNacelleY)
+        val lowerY = JBUIScale.scale(ship.lowerNacelleY)
+
+        var upper = ((upperY - iconYOff) / h).coerceIn(0.01f, 0.99f)
+        var lower = ((lowerY - iconYOff) / h).coerceIn(0.01f, 0.99f)
+        if (lower < upper) {
+            val tmp = upper
+            upper = lower
+            lower = tmp
+        }
+        val bw = TRAIL_BAND_HALF_WIDTH
+        val color = trailColor
+        return LinearGradientPaint(
+            0f,
+            0f,
+            0f,
+            h.toFloat(),
+            floatArrayOf(
+                (upper - bw).coerceAtLeast(0.001f),
+                upper,
+                (upper + bw).coerceAtMost(lower - bw - 0.001f),
+                (lower - bw).coerceAtLeast(upper + bw + 0.001f),
+                lower,
+                (lower + bw).coerceAtMost(0.999f)
+            ),
+            arrayOf(
+                bgColor,
+                color,
+                bgColor,
+                bgColor,
+                color,
+                bgColor
+            )
+        )
     }
 
     private fun initStars() {
