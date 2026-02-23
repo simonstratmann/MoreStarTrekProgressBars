@@ -91,8 +91,9 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             )
         )
 
-        g.paint = baseRainbowPaint
         if (c.isOpaque) {
+            val background = c.parent?.background ?: UIUtil.getPanelBackground()
+            g.paint = background
             g.fillRect(r.x, r.y, r.width, r.height)
         }
 
@@ -106,7 +107,25 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             val r1 = JBUIScale.scale(8f)
             val r2 = JBUIScale.scale(9f)
             val containingRoundRect = Area(RoundRectangle2D.Float(1f, 1f, w - 2f, h - 2f, r1, r1))
-            g.fill(containingRoundRect)
+            val scaledIcon = if (velocity > 0) StarTrekIcons.ENTERPRISE_ICON else StarTrekIcons.ENTERPRISE_REVERSED_ICON
+            val iconX = offset2 - JBUIScale.scale(10)
+            val iconWidth = scaledIcon.iconWidth
+            val clip = g.clip
+            if (velocity > 0) {
+                val trailWidth = (iconX).coerceAtMost(w)
+                if (trailWidth > 0) {
+                    g.clipRect(0, 0, trailWidth, h)
+                    g.fill(containingRoundRect)
+                }
+            } else {
+                val trailStart = (iconX + iconWidth).coerceAtLeast(0)
+                val trailWidth = (w - trailStart).coerceAtLeast(0)
+                if (trailWidth > 0) {
+                    g.clipRect(trailStart, 0, trailWidth, h)
+                    g.fill(containingRoundRect)
+                }
+            }
+            g.clip = clip
             g.paint = old
 
             offset = (offset + 1) % getPeriodLength()
@@ -134,7 +153,6 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
                 g.fill(area)
             }
 
-            val scaledIcon = if (velocity > 0) StarTrekIcons.ENTERPRISE_ICON else StarTrekIcons.ENTERPRISE_REVERSED_ICON
             scaledIcon.paintIcon(progressBar, g, offset2 - JBUIScale.scale(10), -JBUIScale.scale(6))
 
             g.draw(RoundRectangle2D.Float(1f, 1f, w - 2f - 1f, h - 2f - 1f, r1, r1))
