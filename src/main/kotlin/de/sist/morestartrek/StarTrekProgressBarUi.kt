@@ -1,46 +1,43 @@
 package de.sist.morestartrek
 
 import com.intellij.ide.ui.laf.darcula.ui.DarculaProgressBarUI
+import com.intellij.openapi.ui.GraphicsConfig
+import com.intellij.ui.Gray
+import com.intellij.ui.JBColor
 import com.intellij.ui.scale.JBUIScale
-import com.intellij.util.ui.ImageUtil
+import com.intellij.util.ui.GraphicsUtil
 import com.intellij.util.ui.JBInsets
+import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.UIUtilities
+import java.awt.Rectangle
 import java.awt.Color
 import java.awt.Dimension
 import java.awt.Graphics
 import java.awt.Graphics2D
 import java.awt.LinearGradientPaint
-import java.awt.MultipleGradientPaint
-import java.awt.Rectangle
-import java.awt.RenderingHints
+import java.awt.Paint
 import java.awt.geom.AffineTransform
+import java.awt.geom.Area
+import java.awt.geom.Rectangle2D
 import java.awt.geom.RoundRectangle2D
-import java.awt.image.BufferedImage
-import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JProgressBar
-import kotlin.math.max
-import kotlin.math.min
+import javax.swing.SwingConstants
 
 open class StarTrekProgressBarUi : DarculaProgressBarUI() {
 
     companion object {
         private const val ONE_OVER_SEVEN = 1f / 7
         private val DARCULA_COLOR = Color(62, 65, 70)
-        private val GRADIENT_COLORS = arrayOf(
-            DARCULA_COLOR, Color.BLUE, DARCULA_COLOR, DARCULA_COLOR, DARCULA_COLOR, Color.BLUE, DARCULA_COLOR
-        )
-        private val GRADIENT_FRACTIONS = floatArrayOf(
-            ONE_OVER_SEVEN * 1, ONE_OVER_SEVEN * 2, ONE_OVER_SEVEN * 3,
-            ONE_OVER_SEVEN * 4, ONE_OVER_SEVEN * 5, ONE_OVER_SEVEN * 6,
-            ONE_OVER_SEVEN * 7
-        )
-        private val BAR_HEIGHT = JBUIScale.scale(6f)
-        private val BAR_RADIUS = JBUIScale.scale(3f)
     }
 
     @Volatile
-    private var indeterminateOffset = 0f
+    private var offset = 0
+
+    @Volatile
+    private var offset2 = 0
+
+    @Volatile
     private var velocity = 1
 
     override fun getPreferredSize(c: JComponent?): Dimension {
@@ -49,156 +46,233 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
         return Dimension(size.width, JBUIScale.scale(20))
     }
 
-    override fun paintIndeterminate(g: Graphics?, component: JComponent?) {
-        val g2d = g as? Graphics2D ?: return
-        component ?: return
-        if (isProgressBarInvalid()) return
+    override fun paintIndeterminate(g: Graphics?, c: JComponent?) {
+        if (g !is Graphics2D || c == null) {
+            return
+        }
 
-        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g2d.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_NORMALIZE)
+        if (isProgressBarInvalid()) {
+            return
+        }
 
+        val r = Rectangle(progressBar.size)
+        if (c.isOpaque && c.parent != null) {
+            g.color = c.parent.background
+            g.fill(r)
+        }
+
+        JBInsets.removeFrom(r, progressBar.insets)
+
+        val w = r.width
+        val h = r.height
+
+        val baseRainbowPaint = LinearGradientPaint(
+            0f,
+            JBUIScale.scale(2f),
+            0f,
+            h - JBUIScale.scale(6f),
+            floatArrayOf(
+                ONE_OVER_SEVEN * 1,
+                ONE_OVER_SEVEN * 2,
+                ONE_OVER_SEVEN * 3,
+                ONE_OVER_SEVEN * 4,
+                ONE_OVER_SEVEN * 5,
+                ONE_OVER_SEVEN * 6,
+                ONE_OVER_SEVEN * 7
+            ),
+            arrayOf(
+                DARCULA_COLOR,
+                Color.BLUE,
+                DARCULA_COLOR,
+                DARCULA_COLOR,
+                DARCULA_COLOR,
+                Color.BLUE,
+                DARCULA_COLOR
+            )
+        )
+
+        g.paint = baseRainbowPaint
+        if (c.isOpaque) {
+            g.fillRect(r.x, r.y, r.width, r.height)
+        }
+
+        g.color = JBColor(Gray._165.withAlpha(50), Gray._88.withAlpha(50))
+        val config = GraphicsUtil.setupAAPainting(g)
         try {
-            val r = Rectangle(progressBar.size)
-            if (component.isOpaque && component.parent != null) {
-                g2d.color = component.parent.background
-                g2d.fill(r)
+            g.translate(r.x, r.y)
+            val old: Paint = g.paint
+            g.paint = baseRainbowPaint
+
+            val r1 = JBUIScale.scale(8f)
+            val r2 = JBUIScale.scale(9f)
+            val containingRoundRect = Area(RoundRectangle2D.Float(1f, 1f, w - 2f, h - 2f, r1, r1))
+            g.fill(containingRoundRect)
+            g.paint = old
+
+            offset = (offset + 1) % getPeriodLength()
+            offset2 += velocity
+            if (offset2 <= 2) {
+                offset2 = 2
+                velocity = 1
+            } else if (offset2 >= w - JBUIScale.scale(15)) {
+                offset2 = w - JBUIScale.scale(15)
+                velocity = -1
             }
 
-            JBInsets.removeFrom(r, progressBar.insets)
+            val area = Area(Rectangle2D.Float(0f, 0f, w.toFloat(), h.toFloat()))
+            area.subtract(Area(RoundRectangle2D.Float(1f, 1f, w - 2f, h - 2f, r1, r1)))
+            g.paint = Gray._128
+            if (c.isOpaque) {
+                g.fill(area)
+            }
 
-            drawTrack(g2d, r)
-            drawEnterpriseIndeterminate(g2d, component)
+            area.subtract(Area(RoundRectangle2D.Float(0f, 0f, w.toFloat(), h.toFloat(), r2, r2)))
+            val parent = c.parent
+            val background = parent?.background ?: UIUtil.getPanelBackground()
+            g.paint = background
+            if (c.isOpaque) {
+                g.fill(area)
+            }
+
+            val scaledIcon = if (velocity > 0) StarTrekIcons.ENTERPRISE_ICON else StarTrekIcons.ENTERPRISE_REVERSED_ICON
+            scaledIcon.paintIcon(progressBar, g, offset2 - JBUIScale.scale(10), -JBUIScale.scale(6))
+
+            g.draw(RoundRectangle2D.Float(1f, 1f, w - 2f - 1f, h - 2f - 1f, r1, r1))
+            g.translate(-r.x, -r.y)
 
             if (progressBar.isStringPainted) {
-                paintString(g2d, progressBar.insets.left, progressBar.insets.top, r.width, r.height, boxRect.x, boxRect.width)
+                if (progressBar.orientation == SwingConstants.HORIZONTAL) {
+                    paintString(g, progressBar.insets.left, progressBar.insets.top, r.width, r.height, boxRect.x, boxRect.width)
+                } else {
+                    paintString(g, progressBar.insets.left, progressBar.insets.top, r.width, r.height, boxRect.y, boxRect.height)
+                }
             }
         } finally {
-            g2d.dispose()
+            config.restore()
         }
     }
 
-    override fun paintDeterminate(g: Graphics?, component: JComponent?) {
-        val g2d = g as? Graphics2D ?: return
-        component ?: return
-        if (isProgressBarInvalid()) return
+    override fun paintDeterminate(g: Graphics?, c: JComponent?) {
+        if (g !is Graphics2D || c == null) {
+            return
+        }
 
-        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g2d.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_NORMALIZE)
-
+        val config = GraphicsUtil.setupAAPainting(g)
         try {
+            if (isProgressBarInvalid()) {
+                return
+            }
+
             val r = Rectangle(progressBar.size)
-            if (component.isOpaque && component.parent != null) {
-                g2d.color = component.parent.background
-                g2d.fill(r)
+            if (c.isOpaque && c.parent != null) {
+                g.color = c.parent.background
+                g.fill(r)
             }
 
             val insets = progressBar.insets
             JBInsets.removeFrom(r, insets)
             val amountFull = getAmountFull(insets, r.width, r.height)
 
-            val yOffset = r.y + (r.height - progressBar.preferredSize.height) / 2f
+            val w = r.width
+            val h = r.height
 
-            // Background track
-            g2d.color = DARCULA_COLOR
-            g2d.fill(RoundRectangle2D.Float(r.x.toFloat(), yOffset, r.width.toFloat(), BAR_HEIGHT, BAR_RADIUS, BAR_RADIUS))
+            val r1 = JBUIScale.scale(8f)
+            val r2 = JBUIScale.scale(9f)
+            val off = JBUIScale.scale(1f)
 
-            // Filled portion with gradient
-            if (amountFull > 0) {
-                g2d.paint = LinearGradientPaint(
-                    r.x.toFloat(), 0f, (r.x + r.width).toFloat(), 0f,
-                    GRADIENT_FRACTIONS,
-                    GRADIENT_COLORS
+            g.translate(r.x, r.y)
+            g.color = progressBar.foreground
+            g.fill(RoundRectangle2D.Float(0f, 0f, w - off, h - off, r2, r2))
+            g.color = c.parent?.background ?: UIUtil.getPanelBackground()
+            g.fill(RoundRectangle2D.Float(off, off, w - 2f * off - off, h - 2f * off - off, r1, r1))
+            g.paint = LinearGradientPaint(
+                0f,
+                JBUIScale.scale(2f),
+                0f,
+                h - JBUIScale.scale(6f),
+                floatArrayOf(
+                    ONE_OVER_SEVEN * 1,
+                    ONE_OVER_SEVEN * 2,
+                    ONE_OVER_SEVEN * 3,
+                    ONE_OVER_SEVEN * 4,
+                    ONE_OVER_SEVEN * 5,
+                    ONE_OVER_SEVEN * 6,
+                    ONE_OVER_SEVEN * 7
+                ),
+                arrayOf(
+                    DARCULA_COLOR,
+                    Color.BLUE,
+                    DARCULA_COLOR,
+                    DARCULA_COLOR,
+                    DARCULA_COLOR,
+                    Color.BLUE,
+                    DARCULA_COLOR
                 )
-                g2d.fill(RoundRectangle2D.Float(r.x.toFloat(), yOffset, amountFull.toFloat(), BAR_HEIGHT, BAR_RADIUS, BAR_RADIUS))
-            }
+            )
 
-            drawEnterpriseDeterminate(g2d, component, amountFull)
+            StarTrekIcons.ENTERPRISE_ICON.paintIcon(progressBar, g, amountFull - JBUIScale.scale(10), -JBUIScale.scale(6))
+            g.fill(
+                RoundRectangle2D.Float(
+                    2f * off,
+                    2f * off,
+                    amountFull - JBUIScale.scale(5f),
+                    h - JBUIScale.scale(5f),
+                    JBUIScale.scale(7f),
+                    JBUIScale.scale(7f)
+                )
+            )
+            g.translate(-r.x, -r.y)
 
             if (progressBar.isStringPainted) {
-                paintString(g2d, insets.left, insets.top, r.width, r.height, amountFull, insets)
+                paintString(g, insets.left, insets.top, r.width, r.height, amountFull, insets)
             }
         } finally {
-            g2d.dispose()
+            config.restore()
         }
     }
 
-    private fun drawTrack(g2d: Graphics2D, r: Rectangle) {
-        val yOffset = r.y + (r.height - progressBar.preferredSize.height) / 2f
-        val step = JBUIScale.scale(6)
-        val x1 = (r.x + animationIndex * step * 2).toFloat()
-        val x2 = (r.x + frameCount * step + animationIndex * step * 2).toFloat()
-        val yMid = yOffset + BAR_HEIGHT / 2f
-        val shape = RoundRectangle2D.Float(r.x.toFloat(), yOffset, r.width.toFloat(), BAR_HEIGHT, BAR_RADIUS, BAR_RADIUS)
-
-        if (x1 != x2) {
-            g2d.paint = LinearGradientPaint(x1, yMid, x2, yMid, GRADIENT_FRACTIONS, GRADIENT_COLORS, MultipleGradientPaint.CycleMethod.REPEAT)
-        } else {
-            g2d.color = DARCULA_COLOR
-        }
-        g2d.fill(shape)
-    }
-
-    private fun drawEnterpriseIndeterminate(g2d: Graphics2D, c: JComponent) {
-        val icon = if (velocity > 0) StarTrekIcons.ENTERPRISE_ICON else StarTrekIcons.ENTERPRISE_REVERSED_ICON
-        val img = iconToBufferedImage(icon)
-        val imgW = img.width.toFloat()
-        val imgH = img.height.toFloat()
-
-        indeterminateOffset += velocity
-        when {
-            indeterminateOffset >= c.width + imgW -> {
-                indeterminateOffset = -imgW
-                velocity = 1
-            }
-            indeterminateOffset <= -imgW -> {
-                indeterminateOffset = c.width + imgW
-                velocity = -1
-            }
+    private fun paintString(g: Graphics, x: Int, y: Int, w: Int, h: Int, fillStart: Int, amountFull: Int) {
+        if (g !is Graphics2D) {
+            return
         }
 
-        val tx = min(max(-imgW, indeterminateOffset - imgW / 2f), c.width.toFloat())
-        val ty = (c.height - imgH) / 2f
-        g2d.drawImage(img, affineTransform(tx, ty), null)
-    }
-
-    private fun drawEnterpriseDeterminate(g2d: Graphics2D, c: JComponent, amountFull: Int) {
-        val img = iconToBufferedImage(StarTrekIcons.ENTERPRISE_ICON)
-        val imgW = img.width.toFloat()
-        val imgH = img.height.toFloat()
-
-        val tx = min(max(0f, amountFull - imgW / 2f), c.width - imgW)
-        val ty = (c.height - imgH) / 2f
-        g2d.drawImage(img, affineTransform(tx, ty), null)
-    }
-
-    private fun paintString(g: Graphics2D, x: Int, y: Int, w: Int, h: Int, fillStart: Int, amountFull: Int) {
         val progressString = progressBar.string
         g.font = progressBar.font
-        val renderLocation = getStringPlacement(g, progressString, x, y, w, h)
+        var renderLocation = getStringPlacement(g, progressString, x, y, w, h)
         val oldClip = g.clipBounds
 
-        g.color = selectionBackground
-        UIUtilities.drawString(progressBar, g, progressString, renderLocation.x, renderLocation.y)
-        g.color = selectionForeground
-        g.clipRect(fillStart, y, amountFull, h)
-        UIUtilities.drawString(progressBar, g, progressString, renderLocation.x, renderLocation.y)
+        if (progressBar.orientation == SwingConstants.HORIZONTAL) {
+            g.color = selectionBackground
+            UIUtilities.drawString(progressBar, g, progressString, renderLocation.x, renderLocation.y)
+            g.color = selectionForeground
+            g.clipRect(fillStart, y, amountFull, h)
+            UIUtilities.drawString(progressBar, g, progressString, renderLocation.x, renderLocation.y)
+        } else {
+            g.color = selectionBackground
+            val rotate = AffineTransform.getRotateInstance(Math.PI / 2)
+            g.font = progressBar.font.deriveFont(rotate)
+            renderLocation = getStringPlacement(g, progressString, x, y, w, h)
+            UIUtilities.drawString(progressBar, g, progressString, renderLocation.x, renderLocation.y)
+            g.color = selectionForeground
+            g.clipRect(x, fillStart, w, amountFull)
+            UIUtilities.drawString(progressBar, g, progressString, renderLocation.x, renderLocation.y)
+        }
         g.clip = oldClip
+    }
+
+    override fun getBoxLength(availableLength: Int, otherDimension: Int): Int {
+        return availableLength
+    }
+
+    private fun getPeriodLength(): Int {
+        return JBUIScale.scale(16)
+    }
+
+    private fun isEven(value: Int): Boolean {
+        return value % 2 == 0
     }
 
     private fun isProgressBarInvalid(): Boolean =
         progressBar.width - (progressBar.insets.left + progressBar.insets.right) <= 0
             || progressBar.height - (progressBar.insets.top + progressBar.insets.bottom) <= 0
-
-    private fun iconToBufferedImage(icon: Icon): BufferedImage {
-        val img = ImageUtil.createImage(icon.iconWidth, icon.iconHeight, BufferedImage.TYPE_INT_ARGB)
-        val ig = img.createGraphics()
-        icon.paintIcon(null, ig, 0, 0)
-        ig.dispose()
-        return img
-    }
-
-    private fun affineTransform(tx: Float, ty: Float): AffineTransform =
-        AffineTransform().apply {
-            translate(tx.toDouble(), ty.toDouble())
-        }
 }
