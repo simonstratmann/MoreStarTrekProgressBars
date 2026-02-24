@@ -1,5 +1,6 @@
 package de.sist.morestartrek
 
+import com.intellij.ui.JBColor
 import java.awt.Color
 import javax.swing.Icon
 
@@ -29,7 +30,7 @@ enum class ShipType(
         trailXInset = 0,
         upperNacelleY = 10f,
         lowerNacelleY = 21f,
-        defaultTrailColor = Color.BLUE
+        defaultTrailColor = JBColor.BLUE
     ),
     VOYAGER(
         displayName = "USS Voyager",
@@ -46,9 +47,9 @@ enum class ShipType(
         rightIcon = StarTrekIcons.DEFIANT_ICON,
         leftIcon = StarTrekIcons.DEFIANT_REVERSED_ICON,
         iconYOffset = 6,
-        trailXInset = 7,
-        upperNacelleY = 6f,              // 6px in icon space
-        lowerNacelleY = 25f,             // 25px in icon space
+        trailXInset = 5,
+        upperNacelleY = 9f,              // 9px in icon space (rescaled from original 6px)
+        lowerNacelleY = 22f,             // 22px in icon space (rescaled from original 25px)
         defaultTrailColor = Color(0x38, 0x8E, 0xF5)
     );
 

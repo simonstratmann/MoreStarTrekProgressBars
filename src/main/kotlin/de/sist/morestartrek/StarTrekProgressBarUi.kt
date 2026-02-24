@@ -2,7 +2,6 @@ package de.sist.morestartrek
 
 import com.intellij.ide.ui.laf.darcula.ui.DarculaProgressBarUI
 import com.intellij.openapi.components.service
-import com.intellij.openapi.ui.GraphicsConfig
 import com.intellij.ui.Gray
 import com.intellij.ui.JBColor
 import com.intellij.ui.scale.JBUIScale
@@ -11,20 +10,9 @@ import com.intellij.util.ui.JBInsets
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.UIUtilities
 import de.sist.morestartrek.settings.StarTrekProgressBarConfig
-import java.awt.Rectangle
-import java.awt.Color
-import java.awt.Dimension
-import java.awt.Graphics
-import java.awt.Graphics2D
-import java.awt.AlphaComposite
-import java.awt.LinearGradientPaint
-import java.awt.Paint
-import java.awt.geom.AffineTransform
-import java.awt.geom.Area
-import java.awt.geom.Ellipse2D
-import java.awt.geom.Rectangle2D
-import java.util.Random
-import java.awt.geom.RoundRectangle2D
+import java.awt.*
+import java.awt.geom.*
+import java.util.*
 import javax.swing.JComponent
 import javax.swing.JProgressBar
 import javax.swing.SwingConstants
@@ -33,9 +21,7 @@ import javax.swing.UIManager
 open class StarTrekProgressBarUi : DarculaProgressBarUI() {
 
     companion object {
-        private val DARCULA_COLOR = Color(62, 65, 70)
         private val STAR_COLOR = Color(200, 200, 255, 180)
-        private const val STAR_COUNT = 40
         private const val TRAIL_BAND_HALF_WIDTH = 0.06f
     }
 
@@ -48,7 +34,7 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
         get() = trailFadeLengthOverride ?: service<StarTrekProgressBarConfig>().state.trailFadeLength
 
     private val trailColor: Color
-        get() = trailColorOverride ?: Color(service<StarTrekProgressBarConfig>().state.trailColorRgb)
+        get() = trailColorOverride ?: JBColor(service<StarTrekProgressBarConfig>().state.trailColorRgb,service<StarTrekProgressBarConfig>().state.trailColorRgb)
 
     private val shipType: ShipType
         get() = shipTypeOverride ?: service<StarTrekProgressBarConfig>().shipType
