@@ -29,7 +29,7 @@ enum class ShipType(
         iconYOffset = 6,
         trailXInset = 0,
         upperNacelleY = 10f,
-        lowerNacelleY = 21f,
+        lowerNacelleY = 22f,
         defaultTrailColor = JBColor.BLUE
     ),
     VOYAGER(
@@ -38,8 +38,8 @@ enum class ShipType(
         leftIcon = StarTrekIcons.VOYAGER_REVERSED_ICON,
         iconYOffset = 6,
         trailXInset = 0,
-        upperNacelleY = 9f,              // 9px in icon space
-        lowerNacelleY = 23f,             // 23px in icon space
+        upperNacelleY = 9f,
+        lowerNacelleY = 24f,
         defaultTrailColor = Color(0x59, 0xFF, 0xFF)
     ),
     DEFIANT(
@@ -47,9 +47,9 @@ enum class ShipType(
         rightIcon = StarTrekIcons.DEFIANT_ICON,
         leftIcon = StarTrekIcons.DEFIANT_REVERSED_ICON,
         iconYOffset = 6,
-        trailXInset = 5,
-        upperNacelleY = 9f,              // 9px in icon space (rescaled from original 6px)
-        lowerNacelleY = 22f,             // 22px in icon space (rescaled from original 25px)
+        trailXInset = 12,
+        upperNacelleY = 9f,
+        lowerNacelleY = 23f,
         defaultTrailColor = Color(0x38, 0x8E, 0xF5)
     );
 
