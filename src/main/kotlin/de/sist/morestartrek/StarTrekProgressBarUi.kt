@@ -322,6 +322,10 @@ open class StarTrekProgressBarUi : DarculaProgressBarUI() {
             lower = tmp
         }
         val bw = TRAIL_BAND_HALF_WIDTH
+        val minBand = bw + 0.01f
+        val maxBand = 1f - bw - 0.01f
+        upper = upper.coerceIn(minBand, maxBand)
+        lower = lower.coerceIn(minBand, maxBand)
         val color = trailColor
         return LinearGradientPaint(
             0f,
